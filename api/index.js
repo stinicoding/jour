@@ -1,51 +1,46 @@
-const express = require("express");
-const app = express();
 require("dotenv").config();
-const port = process.env.PORT || 4044;
+const path = require("path");
+const express = require("express");
+const cors = require("cors");
+const connectDB = require("./db.js");
+const auth = require("./middleware/auth.js");
+const { notFound, errorHandler } = require("./middleware/errors.js");
 
-app.use(require("express").urlencoded({ extended: true }));
-app.use(require("express").json());
+const app = express();
 
-async function connectingToDB() {
-  try {
-    await require("mongoose").connect(process.env.MONGO);
-    console.log("Connected to the DB ✅");
-  } catch (error) {
-    console.log("ERROR: Your DB is not running, start it up ☢️");
-  }
+app.use(express.urlencoded({ extended: true }));
+app.use(express.json());
+
+// Frontend and API share an origin (Vite proxy in dev, Vercel rewrite in prod),
+// so CORS is only needed if the frontend is hosted elsewhere.
+if (process.env.CLIENT_URL) {
+  app.use(cors({ origin: process.env.CLIENT_URL }));
 }
-connectingToDB();
 
 //==========================================================================
-app.use(
-  require("cors")({
-    origin: "*",
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
-    allowedHeaders: [
-      "Content-Type",
-      "Authorization",
-      "Accept",
-      "X-Requested-With",
-    ],
-    preflightContinue: false,
-    optionsSuccessStatus: 204,
-  }),
-);
-//==========================================================================
-app.use("/api/habits", require("./routes/habits.js"));
-app.use("/api/habitlog", require("./routes/habitLog.js"));
+app.use("/api", async (req, res, next) => {
+  await connectDB();
+  next();
+});
+
 app.use("/api/users", require("./routes/users.js"));
-app.use("/api/journal", require("./routes/journal.js"));
+app.use("/api/habits", auth, require("./routes/habits.js"));
+app.use("/api/habitlogs", auth, require("./routes/habitLog.js"));
+app.use("/api/journal", auth, require("./routes/journal.js"));
+
+app.use("/api", notFound);
 //==========================================================================
-module.exports = app;
+
 if (process.env.NODE_ENV !== "production") {
-  // Serve static files from the dist directory
-  app.use(express.static("dist"));
-  // Serve index.html for all other requests
-  app.get("/{*splat}", (req, res) => {
-    res.sendFile(__dirname + "/dist/index.html");
-  });
-  // Start the server
+  // Serve the built frontend (vite build -> ../dist) for local production-like runs
+  const dist = path.join(__dirname, "..", "dist");
+  app.use(express.static(dist));
+  app.get("/{*splat}", (req, res) => res.sendFile(path.join(dist, "index.html")));
+
   const port = process.env.PORT || 4044;
-  app.listen(port, () => console.log("🚀 Listening on port: " + port + " 🚀"));
+  app.listen(port, () => console.log(`🚀 Listening on port: ${port} 🚀`));
 }
+
+app.use(errorHandler);
+
+module.exports = app;

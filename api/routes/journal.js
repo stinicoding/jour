@@ -1,45 +1,35 @@
 const router = require("express").Router();
 const Journal = require("../models/Journal.js");
 
-router.post("/newpost", async (req, res) => {
-  const { text, date, owner } = req.body;
-  try {
-    const newJournal = {
-      text: text,
-      date: date,
-      user: owner,
-    };
-    const jour = await Journal.create(newJournal);
-    //console.log(jour);
-    res.send({ ok: true, data: jour });
-  } catch (error) {
-    res.send({ ok: false, message: error });
+// GET /api/journal?from=YYYY-MM-DD&to=YYYY-MM-DD
+router.get("/", async (req, res) => {
+  const { from, to } = req.query;
+  if (!from || !to) {
+    return res.status(400).json({ ok: false, message: "from and to are required" });
   }
+  const posts = await Journal.find({
+    user: req.user.email,
+    date: { $gte: String(from), $lte: String(to) },
+  });
+  res.json({ ok: true, data: posts });
 });
 
-router.get("/getposts/:first_day/:last_day/:owner", async (req, res) => {
-  const { first_day, last_day, owner } = req.params;
-  //console.log(first_day, last_day, typeof first_day, typeof last_day);
-  try {
-    const jour = await Journal.find({
-      date: { $gte: first_day, $lte: last_day }, //$gte (>=), $lte (<=)
-      user: owner,
-    });
-    res.send({ ok: true, data: jour });
-  } catch (error) {
-    res.send({ ok: false, message: error });
-  }
+// POST /api/journal  { text, date }
+router.post("/", async (req, res) => {
+  const { text, date } = req.body;
+  const post = await Journal.create({ text, date, user: req.user.email });
+  res.status(201).json({ ok: true, data: post });
 });
 
-router.patch("/updatepost/:id", async (req, res) => {
-  const { id } = req.params;
-  const { text } = req.body;
-  try {
-    const jour = await Journal.findByIdAndUpdate(id, { text }, { new: true });
-    res.send({ ok: true, data: jour });
-  } catch (error) {
-    res.send({ ok: false, message: error });
-  }
+// PATCH /api/journal/:id  { text }
+router.patch("/:id", async (req, res) => {
+  const post = await Journal.findOneAndUpdate(
+    { _id: req.params.id, user: req.user.email },
+    { text: req.body.text },
+    { new: true, runValidators: true },
+  );
+  if (!post) return res.status(404).json({ ok: false, message: "Post not found" });
+  res.json({ ok: true, data: post });
 });
 
 module.exports = router;

@@ -1,65 +1,39 @@
 const router = require("express").Router();
 const HabitLog = require("../models/HabitLog.js");
+const Habits = require("../models/Habits.js");
 
-router.get("/gettracked/:first_day/:last_day/:owner", async (req, res) => {
-  const { first_day, last_day, owner } = req.params;
-  //console.log(first_day, last_day, typeof first_day, typeof last_day);
-  try {
-    const hab = await HabitLog.find({
-      date: { $gte: first_day, $lte: last_day }, //$gte (>=), $lte (<=)
-      user: owner,
-    });
-    res.send({ ok: true, data: hab });
-  } catch (error) {
-    res.send({ ok: false, message: error });
+// GET /api/habitlogs?from=YYYY-MM-DD&to=YYYY-MM-DD
+router.get("/", async (req, res) => {
+  const { from, to } = req.query;
+  if (!from || !to) {
+    return res.status(400).json({ ok: false, message: "from and to are required" });
   }
+  const logs = await HabitLog.find({
+    user: req.user.email,
+    date: { $gte: String(from), $lte: String(to) },
+  });
+  res.json({ ok: true, data: logs });
 });
 
-router.get("/gethabitsofday/:date/:owner", async (req, res) => {
-  const { date, owner } = req.params;
-  try {
-    const hab = await HabitLog.find({ date: date, user: owner });
-    res.send({ ok: true, data: hab });
-  } catch (error) {
-    res.send({ ok: false, message: error });
-  }
-});
+// PUT /api/habitlogs/:date  { habit_ids: [...] }
+// Replaces all tracked habits of that day with the given ones.
+router.put("/:date", async (req, res) => {
+  const { date } = req.params;
+  const ids = Array.isArray(req.body.habit_ids) ? req.body.habit_ids : [];
 
-router.delete("/cleanlog/:date/:owner", async (req, res) => {
-  const { date, owner } = req.params;
-  try {
-    const hablog_del = await HabitLog.deleteMany({ date: date, user: owner });
-    //console.log(hablog_del);
-    res.send({ ok: true, data: hablog_del });
-  } catch (error) {
-    res.send({ ok: false, message: error });
-  }
-});
+  // Only accept habits that belong to this user
+  const habits = await Habits.find({ _id: { $in: ids }, user: req.user.email });
 
-router.delete("/deletehabitlogs/:hab_id", async (req, res) => {
-  const { hab_id } = req.params;
-  try {
-    const delhab = await HabitLog.deleteMany({ habit_id: hab_id });
-    res.send({ ok: true, data: delhab });
-  } catch (error) {
-    res.send({ ok: false, message: error });
-  }
-});
-
-router.post("/newlog", async (req, res) => {
-  const { date, habit_id, habit_name, owner } = req.body;
-  try {
-    const newlog = {
-      user: owner,
-      date: date,
-      habit_id: habit_id,
-      habit_name: habit_name,
-    };
-    const hablog = await HabitLog.create(newlog);
-    res.send({ ok: true, data: hablog });
-  } catch (error) {
-    res.send({ ok: false, message: error });
-  }
+  await HabitLog.deleteMany({ user: req.user.email, date });
+  const logs = await HabitLog.insertMany(
+    habits.map((h) => ({
+      user: req.user.email,
+      date,
+      habit_id: String(h._id),
+      habit_name: h.name,
+    })),
+  );
+  res.json({ ok: true, data: logs });
 });
 
 module.exports = router;

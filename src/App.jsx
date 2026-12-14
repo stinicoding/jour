@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
-import URL from "./config.js";
-import axios from "axios";
+import api from "./api.js";
 import * as jose from "jose";
 import { useEffect } from "react";
 import "./App.css";
@@ -33,16 +32,20 @@ function App() {
 
   useEffect(() => {
     const verify_token = async () => {
+      if (!token) {
+        setIsLoggedIn(false);
+        return;
+      }
       try {
-        if (!token) {
-          setIsLoggedIn(false);
-        } else {
-          axios.defaults.headers.common["Authorization"] = token;
-          const response = await axios.post(`${URL}/users/token`);
-          return response.data.ok ? login(token) : setIsLoggedIn(false);
-        }
+        // The api client attaches the stored token; a 401 lands in catch
+        await api.get("/users/me");
+        login(token);
       } catch (error) {
         console.log(error);
+        localStorage.clear();
+        setToken(null);
+        setUser(null);
+        setIsLoggedIn(false);
       }
     };
     verify_token();
@@ -83,10 +86,8 @@ function App() {
                       setGoodHabits={setGoodHabits}
                       badHabits={badHabits}
                       setBadHabits={setBadHabits}
-                      owner={user?.email}
                     />
                     <Journal
-                      owner={user?.email}
                       today={today}
                       postsOfMonth={postsOfMonth}
                       setPostsOfMonth={setPostsOfMonth}
@@ -94,7 +95,6 @@ function App() {
                   </div>
                   <Month
                     habits={habits}
-                    owner={user?.email}
                     postsOfMonth={postsOfMonth}
                     setPostsOfMonth={setPostsOfMonth}
                   />

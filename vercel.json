@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "/api/index.vercel.js"
+      "destination": "/api/index.js"
     },
     {
       "source": "/(.*)",

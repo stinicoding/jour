@@ -1,56 +1,49 @@
 const router = require("express").Router();
 const Habits = require("../models/Habits.js");
+const HabitLog = require("../models/HabitLog.js");
 
-router.get("/:owner", async (req, res) => {
-  const { owner } = req.params;
-  try {
-    const goodhab = await Habits.find({ typeofhabit: "good", user: owner });
-    const badhab = await Habits.find({ typeofhabit: "bad", user: owner });
-    res.send({ ok: true, good: goodhab, bad: badhab });
-  } catch (error) {
-    res.send({ ok: false, message: error });
-  }
+// GET /api/habits
+router.get("/", async (req, res) => {
+  const habits = await Habits.find({ user: req.user.email });
+  res.json({
+    ok: true,
+    good: habits.filter((h) => h.typeofhabit === "good"),
+    bad: habits.filter((h) => h.typeofhabit === "bad"),
+  });
 });
 
-router.post("/newhabit", async (req, res) => {
-  const { name, typeofhabit, color, owner } = req.body;
-  //console.log(name);
-  //console.log(typeofhabit);
-  try {
-    const newHabit = {
-      name: name,
-      typeofhabit: typeofhabit,
-      color: color,
-      user: owner,
-    };
-    const hab = await Habits.create(newHabit);
-    //console.log(hab);
-    res.send({ ok: true, data: hab });
-  } catch (error) {
-    res.send({ ok: false, message: error });
-  }
+// POST /api/habits  { name, typeofhabit, color }
+router.post("/", async (req, res) => {
+  const { name, typeofhabit, color } = req.body;
+  const habit = await Habits.create({
+    name,
+    typeofhabit,
+    color,
+    user: req.user.email,
+  });
+  res.status(201).json({ ok: true, data: habit });
 });
 
-router.patch("/updatehabitcolor", async (req, res) => {
-  const { id, color } = req.body;
-  try {
-    const hab = await Habits.findByIdAndUpdate(id, {
-      color: color,
-    });
-    res.send({ ok: true, data: hab });
-  } catch (error) {
-    res.send({ ok: false, message: error });
-  }
+// PATCH /api/habits/:id  { color }
+router.patch("/:id", async (req, res) => {
+  const habit = await Habits.findOneAndUpdate(
+    { _id: req.params.id, user: req.user.email },
+    { color: req.body.color },
+    { new: true, runValidators: true },
+  );
+  if (!habit) return res.status(404).json({ ok: false, message: "Habit not found" });
+  res.json({ ok: true, data: habit });
 });
 
-router.delete("/deletehabit/:id", async (req, res) => {
-  const { id } = req.params;
-  try {
-    const delhab = await Habits.findByIdAndDelete(id);
-    res.send({ ok: true, data: delhab });
-  } catch (error) {
-    res.send({ ok: false, message: error });
-  }
+// DELETE /api/habits/:id  (also removes the habit's log entries)
+router.delete("/:id", async (req, res) => {
+  const habit = await Habits.findOneAndDelete({
+    _id: req.params.id,
+    user: req.user.email,
+  });
+  if (!habit) return res.status(404).json({ ok: false, message: "Habit not found" });
+  await HabitLog.deleteMany({ habit_id: req.params.id, user: req.user.email });
+  res.json({ ok: true, data: habit });
 });
 
 module.exports = router;

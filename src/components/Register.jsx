@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
-import axios from "axios";
-import URL from "../config.js";
+import api from "../api.js";
 import { useNavigate } from "react-router-dom";
 
 function Register() {
@@ -15,7 +14,7 @@ function Register() {
 
   const register = async () => {
     try {
-      const response = await axios.post(`${URL}/users/register`, {
+      const response = await api.post("/users/register", {
         email: email,
         password: password,
         passwordConfirmation: passwordConfirmation,
@@ -27,8 +26,8 @@ function Register() {
         setMessage(response.data.message)
       }
     } catch (error) {
-      console.log(error);
-      setMessage("Server error")
+      // 4xx responses (validation, email taken) land here
+      setMessage(error.response?.data?.message || "Server error")
     }
   };
 

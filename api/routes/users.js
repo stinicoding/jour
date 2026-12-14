@@ -1,83 +1,53 @@
 const router = require("express").Router();
-const Users = require("../models/Users.js");
-const bcrypt = require("bcryptjs"); // https://github.com/dcodeIO/bcrypt.js#readme
-const validator = require("validator"); //npm i validator (backend)
-const jwt_secret = process.env.JWT_SECRET;
+const bcrypt = require("bcryptjs");
+const validator = require("validator");
 const jwt = require("jsonwebtoken");
+const Users = require("../models/Users.js");
+const auth = require("../middleware/auth.js");
 
-//console.log("JWT SECRET:", jwt_secret);
+const fail = (res, status, message) => res.status(status).json({ ok: false, message });
 
+// POST /api/users/register  { email, password, passwordConfirmation }
 router.post("/register", async (req, res) => {
   const { email, password, passwordConfirmation } = req.body;
-  const existing = await Users.findOne({ email: email.toLowerCase() });
-  if (existing) {
-    return res.send({ ok: false, message: "Email already registered" });
-  }
   if (!email || !password || !passwordConfirmation) {
-    return res.send({ ok: false, message: "All fields required" });
+    return fail(res, 400, "All fields required");
   }
+  if (!validator.isEmail(email)) return fail(res, 400, "Invalid Email");
   if (password.length < 8) {
-    return res.send({
-      ok: false,
-      message: "Password must have at least 8 characters.",
-    });
+    return fail(res, 400, "Password must have at least 8 characters.");
   }
   if (password !== passwordConfirmation) {
-    return res.json({ ok: false, message: "Passwords must match" });
+    return fail(res, 400, "Passwords must match");
   }
-  if (!validator.isEmail(email)) {
-    return res.send({ ok: false, message: "Invalid Email" });
+  const normalized = email.toLowerCase();
+  if (await Users.findOne({ email: normalized })) {
+    return fail(res, 409, "Email already registered");
   }
-  try {
-    const salt = bcrypt.genSaltSync(10);
-    const hash = bcrypt.hashSync(password, salt);
-    const newUser = {
-      email: email.toLowerCase(),
-      password: hash,
-    };
-    console.log(newUser);
-    await Users.create(newUser);
-    res.send({ ok: true, message: "Successfully registered" });
-  } catch (error) {
-    res.send({ ok: false, message: error });
-  }
+  const hash = await bcrypt.hash(password, 10);
+  await Users.create({ email: normalized, password: hash });
+  res.status(201).json({ ok: true, message: "Successfully registered" });
 });
 
+// POST /api/users/login  { email, password }
 router.post("/login", async (req, res) => {
   const { email, password } = req.body;
-  if (!email || !password) {
-    return res.send({ ok: false, message: "All fields are required" });
-  }
-  if (!validator.isEmail(email)) {
-    return res.send({ ok: false, message: "Invalid Email" });
-  }
-  try {
-    const user = await Users.findOne({ email: email.toLowerCase() });
-    if (!user) {
-      return res.send({ ok: false, message: "Invalid user provided" });
-    }
-    const match = bcrypt.compareSync(password, user.password);
-    if (match) {
-      //jwt_secret is a private key to verify the token on the server
-      const token = jwt.sign({ userEmail: user.email }, jwt_secret, {
-        expiresIn: "365days",
-      });
-      res.send({ ok: true, message: "Welcome back", token, email });
-    } else {
-      return res.send({ ok: false, message: "Invalid data provided" });
-    }
-  } catch (error) {
-    res.send({ ok: false, error });
-  }
+  if (!email || !password) return fail(res, 400, "All fields are required");
+  if (!validator.isEmail(email)) return fail(res, 400, "Invalid Email");
+
+  const user = await Users.findOne({ email: email.toLowerCase() });
+  const match = user && (await bcrypt.compare(password, user.password));
+  if (!match) return fail(res, 401, "User not found or wrong password");
+
+  const token = jwt.sign({ userEmail: user.email }, process.env.JWT_SECRET, {
+    expiresIn: "365days",
+  });
+  res.json({ ok: true, message: "Welcome back", token, email: user.email });
 });
 
-router.post("/token", (req, res) => {
-  const token = req.headers.authorization;
-  jwt.verify(token, jwt_secret, (err, succ) => {
-    err
-      ? res.json({ ok: false, message: "Token is corrupted" })
-      : res.json({ ok: true, succ });
-  });
+// GET /api/users/me  -> verifies the token, returns the logged-in user
+router.get("/me", auth, (req, res) => {
+  res.json({ ok: true, user: req.user });
 });
 
 module.exports = router;

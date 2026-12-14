@@ -9,6 +9,7 @@ const habitSchema = new schema({
   typeofhabit: {
     type: String,
     required: true,
+    enum: ["good", "bad"],
   },
   color: {
     type: String,

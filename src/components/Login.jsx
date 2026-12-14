@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import * as jose from "jose";
-import axios from "axios";
-import URL from "../config.js";
+import api from "../api.js";
 
 function Login({ login }) {
   const [email, setEmail] = useState("");
@@ -13,7 +12,7 @@ function Login({ login }) {
 
   const handleSubmit = async () => {
     try {
-      const response = await axios.post(`${URL}/users/login`, {
+      const response = await api.post("/users/login", {
         email: email.toLowerCase(),
         password: password,
       });
@@ -31,7 +30,9 @@ function Login({ login }) {
         setMessage("User not found or wrong password");
       }
     } catch (error) {
-      console.log(error);
+      // 4xx responses (wrong password, invalid email) land here
+      setShown(true);
+      setMessage(error.response?.data?.message || "Server error");
     }
   };
 

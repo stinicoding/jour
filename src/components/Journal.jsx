@@ -1,8 +1,7 @@
 import { useState, useEffect } from "react";
-import axios from "axios";
-import URL from "../config.js";
+import api from "../api.js";
 
-function Journal({ owner, today, postsOfMonth, setPostsOfMonth }) {
+function Journal({ today, postsOfMonth, setPostsOfMonth }) {
   const [input, setInput] = useState("");
 
   //console.log(input);
@@ -19,10 +18,9 @@ function Journal({ owner, today, postsOfMonth, setPostsOfMonth }) {
 
   const saveJournal = async () => {
     try {
-      const post = await axios.post(`${URL}/journal/newpost`, {
+      const post = await api.post("/journal", {
         text: input,
         date: today,
-        owner: owner,
       });
       console.log(post);
       //setInput("");
@@ -33,11 +31,11 @@ function Journal({ owner, today, postsOfMonth, setPostsOfMonth }) {
 
   const updateJournal = async (id) => {
     try {
-      const response = await axios.patch(`${URL}/journal/updatepost/${id}`, {
+      const response = await api.patch(`/journal/${id}`, {
         text: input,
       });
       setPostsOfMonth((prev) =>
-        prev.map((p) => (p._id === id ? response.data : p)),
+        prev.map((p) => (p._id === id ? response.data.data : p)),
       );
     } catch (error) {
       console.log(error);

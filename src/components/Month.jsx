@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
-import axios from "axios";
-import URL from "../config.js";
+import api from "../api.js";
 import Week from "../components/Week";
 import { Dialog, DialogContent, DialogTitle } from "@mui/material";
 import ArrowBackIosIcon from "@mui/icons-material/ArrowBackIos";
@@ -9,7 +8,7 @@ import IconButton from "@mui/material/IconButton";
 import SmsIcon from "@mui/icons-material/Sms";
 import Tooltip from "@mui/material/Tooltip";
 
-function Month({ habits, owner, postsOfMonth, setPostsOfMonth }) {
+function Month({ habits, postsOfMonth, setPostsOfMonth }) {
   const [year, setYear] = useState(new Date().getFullYear());
   const [monthIndex, setMonthIndex] = useState(new Date().getMonth());
   const [monthName, setMonthName] = useState(
@@ -85,40 +84,16 @@ function Month({ habits, owner, postsOfMonth, setPostsOfMonth }) {
     setDays(new Date(newYear, newIndex + 1, 0).getDate());
   };
 
-  const cleanLog = async () => {
-    try {
-      const del = await axios.delete(
-        `${URL}/habitlog/cleanlog/${selectedDay}/${owner}`,
-      );
-      //console.log(del);
-    } catch (error) {
-      console.log(error);
-    }
-  };
-
   const trackHabits = async () => {
-    const checkedHabits = Object.keys(checked)
-      .filter((id) => checked[id] === true)
-      .map(Number);
-    //console.log(checkedHabits)
-    let arr_habits = [];
-    for (let i = 0; i < checkedHabits.length; i++) {
-      arr_habits.push(habits[checkedHabits[i]]);
-    }
+    const habit_ids = Object.keys(checked)
+      .filter((i) => checked[i] === true)
+      .map((i) => habits[Number(i)]?._id)
+      .filter(Boolean);
     try {
-      await cleanLog();
-      for (let i = 0; i < arr_habits.length; i++) {
-        //console.log(selectedDay, arr_habits[i]._id, arr_habits[i].name)
-        await axios.post(`${URL}/habitlog/newlog`, {
-          owner: owner,
-          date: selectedDay,
-          habit_id: arr_habits[i]._id,
-          habit_name: arr_habits[i].name,
-        });
-      }
+      // Replaces all tracked habits of the selected day in one request
+      await api.put(`/habitlogs/${selectedDay}`, { habit_ids });
       await getTrackedHabits();
       setChecked({}); //reset checkboxes
-      setOpen(false);
     } catch (error) {
       console.log(error);
     }
@@ -127,10 +102,9 @@ function Month({ habits, owner, postsOfMonth, setPostsOfMonth }) {
 
   const saveJournal = async () => {
     try {
-      await axios.post(`${URL}/journal/newpost`, {
+      await api.post("/journal", {
         text: input,
         date: selectedDay,
-        owner: owner,
       });
       setInput("");
     } catch (error) {
@@ -140,7 +114,7 @@ function Month({ habits, owner, postsOfMonth, setPostsOfMonth }) {
 
   const updateJournal = async (id) => {
     try {
-      await axios.patch(`${URL}/journal/updatepost/${id}`, {
+      await api.patch(`/journal/${id}`, {
         text: input,
       });
     } catch (error) {
@@ -162,9 +136,9 @@ function Month({ habits, owner, postsOfMonth, setPostsOfMonth }) {
 
   const getTrackedHabits = async () => {
     try {
-      const response = await axios.get(
-        `${URL}/habitlog/gettracked/${first_day}/${last_day}/${owner}`,
-      );
+      const response = await api.get("/habitlogs", {
+        params: { from: first_day, to: last_day },
+      });
       //console.log(response.data.data)
       setTrackedOfMonth(response.data.data);
     } catch (error) {
@@ -174,9 +148,9 @@ function Month({ habits, owner, postsOfMonth, setPostsOfMonth }) {
 
   const getHabitsForDay = async (date) => {
     try {
-      const response = await axios.get(
-        `${URL}/habitlog/gethabitsofday/${date}/${owner}`,
-      );
+      const response = await api.get("/habitlogs", {
+        params: { from: date, to: date },
+      });
       const habit_arr = response.data.data;
       const newChecked = {};
       //console.log(habit_arr);
@@ -218,9 +192,9 @@ function Month({ habits, owner, postsOfMonth, setPostsOfMonth }) {
 
   const getPostsOfMonth = async () => {
     try {
-      const response = await axios.get(
-        `${URL}/journal/getposts/${first_day}/${last_day}/${owner}`,
-      );
+      const response = await api.get("/journal", {
+        params: { from: first_day, to: last_day },
+      });
       //console.log(response.data.data)
       setPostsOfMonth(response.data.data);
     } catch (error) {

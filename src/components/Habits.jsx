@@ -8,10 +8,9 @@ import {
 } from "@mui/material";
 import good from "../pictures/smiley_good.jpg";
 import bad from "../pictures/smiley_bad.jpg";
-import axios from "axios";
-import URL from "../config.js";
+import api from "../api.js";
 
-function Habits({ goodHabits, setGoodHabits, badHabits, setBadHabits, owner }) {
+function Habits({ goodHabits, setGoodHabits, badHabits, setBadHabits }) {
   const [newHabit, setNewHabit] = useState("");
   const [smiley, setSmiley] = useState("good");
   const [open, setOpen] = useState(false);
@@ -35,7 +34,7 @@ function Habits({ goodHabits, setGoodHabits, badHabits, setBadHabits, owner }) {
 
   const getHabits = async () => {
     try {
-      const res = await axios.get(`${URL}/habits/${owner}`);
+      const res = await api.get("/habits");
       //console.log(res.data.good);
       setGoodHabits(res.data.good);
       setBadHabits(res.data.bad);
@@ -50,11 +49,10 @@ function Habits({ goodHabits, setGoodHabits, badHabits, setBadHabits, owner }) {
 
   const saveHabit = async () => {
     try {
-      await axios.post(`${URL}/habits/newhabit`, {
+      await api.post("/habits", {
         name: newHabit,
         typeofhabit: smiley,
         color: "#ffffff",
-        owner: owner,
       });
     } catch (error) {
       console.log(error);
@@ -70,10 +68,7 @@ function Habits({ goodHabits, setGoodHabits, badHabits, setBadHabits, owner }) {
   const updateHabit = async (id, color) => {
     //console.log(typeof color);
     try {
-      await axios.patch(`${URL}/habits/updatehabitcolor`, {
-        id: id,
-        color: color,
-      });
+      await api.patch(`/habits/${id}`, { color });
       await getHabits();
     } catch (error) {
       console.log(error);
@@ -84,8 +79,7 @@ function Habits({ goodHabits, setGoodHabits, badHabits, setBadHabits, owner }) {
     //console.log(hab_id);
     try {
       setOpen(false);
-      await axios.delete(`${URL}/habits/deletehabit/${hab_id}`);
-      await axios.delete(`${URL}/habitlog/deletehabitlogs/${hab_id}`);
+      await api.delete(`/habits/${hab_id}`); // also deletes its logs
       await getHabits();
     } catch (error) {
       console.log(error);
